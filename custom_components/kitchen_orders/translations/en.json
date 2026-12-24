@@ -1,0 +1,31 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Kitchen Orders",
+        "description": "Ingredients, printer and phone are set up in the sidebar panel afterwards.",
+        "data": {
+          "title": "Name in the sidebar"
+        }
+      },
+      "reconfigure": {
+        "title": "Kitchen Orders",
+        "description": "Change the name of the panel.",
+        "data": {
+          "title": "Name in the sidebar"
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Already configured.",
+      "reconfigure_successful": "Saved."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "open_orders": {
+        "name": "Open orders"
+      }
+    }
+  }
+}

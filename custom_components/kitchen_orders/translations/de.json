@@ -1,0 +1,31 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Kitchen Orders",
+        "description": "Zutaten, Drucker und Handy werden danach im Panel in der Seitenleiste eingestellt.",
+        "data": {
+          "title": "Name in der Seitenleiste"
+        }
+      },
+      "reconfigure": {
+        "title": "Kitchen Orders",
+        "description": "Name des Panels ändern.",
+        "data": {
+          "title": "Name in der Seitenleiste"
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Bereits eingerichtet.",
+      "reconfigure_successful": "Gespeichert."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "open_orders": {
+        "name": "Offene Bestellungen"
+      }
+    }
+  }
+}

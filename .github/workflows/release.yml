@@ -1,0 +1,50 @@
+name: Test und Release
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: pip install -q pytest-homeassistant-custom-component home-assistant-frontend
+      - run: pytest -q tests
+      - run: node --test tests/*.mjs
+
+  hassfest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: home-assistant/actions/hassfest@master
+
+  release:
+    needs: [test, hassfest]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency: release
+    steps:
+      - uses: actions/checkout@v4
+      - name: Release anlegen, falls die Version neu ist
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(jq -r .version custom_components/kitchen_orders/manifest.json)
+          grep -q "^VERSION = \"$VERSION\"$" custom_components/kitchen_orders/const.py || { echo "::error::Version in const.py weicht ab"; exit 1; }
+          if gh release view "v$VERSION" >/dev/null 2>&1; then echo "v$VERSION gibt es schon"; exit 0; fi
+          PRE=""; [[ "$VERSION" =~ (a|b|rc)[0-9]+$ ]] && PRE="--prerelease"
+          git log -1 --pretty=%B | grep -vE '^(Co-Authored-By|Claude-Session):' > notes.md
+          gh release create "v$VERSION" $PRE --target "$GITHUB_SHA" --title "v$VERSION" --notes-file notes.md
