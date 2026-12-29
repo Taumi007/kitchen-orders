@@ -1,7 +1,7 @@
 """Constants for Kitchen Orders."""
 
 DOMAIN = "kitchen_orders"
-VERSION = "0.1.0b1"
+VERSION = "0.1.0b2"
 
 STORAGE_KEY = f"{DOMAIN}.data"
 STORAGE_VERSION = 1

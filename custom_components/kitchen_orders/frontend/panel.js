@@ -117,7 +117,7 @@ class KitchenOrdersPanel extends HTMLElement {
     if (!this._late && !(this.tab === "s" && this.$("#cat"))) this.draw();
   }
   header() {
-    const tabs = [["o", "Bestellen"], ["d", "Erledigt"], ...(this.admin ? [["s", "Einstellungen"]] : [])];
+    const tabs = [["o", "Bestellen"], ["d", this.config?.check === false ? "Verlauf" : "Erledigt"], ...(this.admin ? [["s", "Einstellungen"]] : [])];
     this.$("header").innerHTML = `${this._narrow ? `<button class="ib" data-a="menu" aria-label="Menü">${I("menu")}</button>` : ""}<h1>${esc(this.title_)}</h1><nav>${tabs.map(([k, t]) => `<button data-a="tab" data-v="${k}" class="${this.tab === k ? "on" : ""}">${t}</button>`).join("")}</nav>`;
   }
   bar() {
@@ -151,20 +151,30 @@ class KitchenOrdersPanel extends HTMLElement {
 ${lines.length ? lines.map((l, i) => `<div class="ln"><span class="g">${esc(l.name)}</span><button class="sq" data-a="step" data-v="-1" data-i="${i}" aria-label="Weniger ${esc(l.name)}">${I(l.n > 1 ? "minus" : "x")}</button><span class="n">${l.n}</span><button class="sq" data-a="step" data-v="1" data-i="${i}" aria-label="Mehr ${esc(l.name)}">${I("plus")}</button></div>`).join("") : '<p class="mut">Zutaten links antippen.</p>'}
 <div class="sticky"><div class="row"><input id="other" class="g" maxlength="40" placeholder="Andere Zutat" aria-label="Andere Zutat" value="${esc(this.other)}" ${this.sending ? "disabled" : ""}><button class="sq" data-a="other" aria-label="Andere Zutat hinzufügen" ${this.sending ? "disabled" : ""}>${I("plus")}</button></div>
 <div class="act"><button class="b" style="flex:0 1 auto" data-a="clear" ${this.sending || !lines.length ? "disabled" : ""}>Leeren</button><button class="b p" id="send" data-a="send" ${this.sending || (!lines.length && !this.other?.trim()) ? "disabled" : ""}>${this.sending ? "Wird gesendet …" : "Bestellen"}</button></div></div></section>
-${open.map((o) => this.openCard(o)).join("")}</div>`;
+${open.map((o) => this.openCard(o)).join("")}${this.config.check ? "" : this.recent()}</div>`;
+  }
+  done() { return this.orders.filter((o) => o.closed).sort((a, b) => (a.closed < b.closed ? 1 : -1)); }
+  /** Without the check: the last orders, to see that the ticket is down there */
+  recent() {
+    const last = this.done().filter((o) => o.checked === false && o.out.state === "ok").slice(0, 3);
+    return last.length ? `<section class="card"><h2>Zuletzt bestellt</h2>${last.map((o) => `<div class="ln"><p class="g"><b>Bon ${o.no}</b> <span class="mut">${hm(o.at)}</span><br>${o.lines.map((l) => `${l.n}× ${esc(l.name)}`).join(", ")}</p></div>`).join("")}</section>` : "";
   }
   openCard(o) {
     const missing = o.lines.some((l) => l.got < l.n), some = o.lines.some((l) => l.got > 0);
     const out = { sending: `<div class="st">${I("clock")}Bon wird gesendet …</div>`, ok: `<div class="st">${I("check")}Bon ist im Keller</div>`,
       error: `<div class="st error" role="alert">${I("warn")}<span class="g"><b>Keller hat keinen Bon!</b><br>${esc(o.out.error)}</span><button class="b" data-a="reprint">Nochmal</button></div>` }[o.out.state];
     return `<section class="card" data-id="${esc(o.id)}"><h2>Bon ${o.no}<span>${hm(o.at)}${o.ref ? ` · Rest von Bon ${o.ref}` : ""}</span></h2>${out}
-${o.lines.map((l, i) => `<div class="ln"><button class="ck ${l.got === l.n ? "ok" : ""}" data-a="tick" data-i="${i}" aria-pressed="${l.got === l.n}"><u>${I("check")}</u><span>${l.n}× ${esc(l.name)}${l.got && l.got < l.n ? `<small>nur ${l.got} von ${l.n} da</small>` : ""}</span></button>${l.n > 1 && l.got ? `<button class="sq" data-a="less" data-i="${i}" aria-label="Eins weniger gekommen: ${esc(l.name)}">−1</button>` : ""}</div>`).join("")}
-<div class="act">${missing ? `<button class="b ok w" data-a="all">${I("check")}Alles da</button>${some ? '<button class="b p w" data-a="rest">Fehlendes nachbestellen</button>' : ""}<button class="b w" data-a="close">Abschließen, Rest nicht nötig</button>` : `<button class="b ok w" data-a="close">${I("check")}Fertig</button>`}</div></section>`;
+${this.config.check ? this.checks(o, missing, some) : `<p>${o.lines.map((l) => `${l.n}× ${esc(l.name)}`).join(", ")}</p>${o.out.state === "error" ? '<div class="act"><button class="b w" data-a="close">Ausblenden</button></div>' : ""}`}</section>`;
+  }
+  checks(o, missing, some) {
+    return `${o.lines.map((l, i) => `<div class="ln"><button class="ck ${l.got === l.n ? "ok" : ""}" data-a="tick" data-i="${i}" aria-pressed="${l.got === l.n}"><u>${I("check")}</u><span>${l.n}× ${esc(l.name)}${l.got && l.got < l.n ? `<small>nur ${l.got} von ${l.n} da</small>` : ""}</span></button>${l.n > 1 && l.got ? `<button class="sq" data-a="less" data-i="${i}" aria-label="Eins weniger gekommen: ${esc(l.name)}">−1</button>` : ""}</div>`).join("")}
+<div class="act">${missing ? `<button class="b ok w" data-a="all">${I("check")}Alles da</button>${some ? '<button class="b p w" data-a="rest">Fehlendes nachbestellen</button>' : ""}<button class="b w" data-a="close">Abschließen, Rest nicht nötig</button>` : `<button class="b ok w" data-a="close">${I("check")}Fertig</button>`}</div>`;
   }
   viewDone() {
-    const done = this.orders.filter((o) => o.closed).sort((a, b) => (a.closed < b.closed ? 1 : -1));
-    return `<div class="se">${done.map((o) => `<section class="card row" data-id="${esc(o.id)}"><div class="g"><h2>Bon ${o.no}<span>${day(o.at)} ${hm(o.at)} bis ${hm(o.closed)}${o.ref ? ` · Rest von Bon ${o.ref}` : ""}</span></h2>
-<p>${o.lines.map((l) => (l.got < l.n ? `<span class="miss">${l.n}× ${esc(l.name)} (${l.n - l.got} gefehlt)</span>` : `${l.n}× ${esc(l.name)}`)).join(", ")}</p></div><button class="b" style="flex:none" data-a="reopen">Wieder öffnen</button></section>`).join("") || '<div class="card mut">Noch nichts abgeschlossen. Bestellungen bleiben hier 7 Tage sichtbar.</div>'}</div>`;
+    const done = this.done();
+    const line = (o, l) => (o.checked !== false && l.got < l.n ? `<span class="miss">${l.n}× ${esc(l.name)} (${l.n - l.got} gefehlt)</span>` : `${l.n}× ${esc(l.name)}`);
+    return `<div class="se">${done.map((o) => `<section class="card row" data-id="${esc(o.id)}"><div class="g"><h2>Bon ${o.no}<span>${day(o.at)} ${hm(o.at)}${o.checked === false ? "" : ` bis ${hm(o.closed)}`}${o.ref ? ` · Rest von Bon ${o.ref}` : ""}</span></h2>
+<p>${o.lines.map((l) => line(o, l)).join(", ")}${o.checked === false && o.out.state !== "ok" ? '<br><span class="miss">Der Bon kam nicht im Keller an</span>' : ""}</p></div>${this.config.check ? '<button class="b" style="flex:none" data-a="reopen">Wieder öffnen</button>' : ""}</section>`).join("") || '<div class="card mut">Noch nichts abgeschlossen. Bestellungen bleiben hier 7 Tage sichtbar.</div>'}</div>`;
   }
   viewSettings() {
     const c = this.config, phones = Object.keys(this._hass.services?.notify || {}).filter((k) => k.startsWith("mobile_app_"));
@@ -174,13 +184,15 @@ ${o.lines.map((l, i) => `<div class="ln"><button class="ck ${l.got === l.n ? "ok
 <label for="host">Bondrucker im Netzwerk (IP-Adresse, leer = aus)</label><div class="row"><input id="host" class="g" placeholder="z. B. 192.168.1.50" autocapitalize="off" autocorrect="off" value="${esc(c.host)}"><input id="port" type="number" aria-label="Port" style="width:110px" value="${c.port}"></div>
 <p class="mut">Epson TM-T88V oder ein anderer ESC/POS-Drucker mit 80-mm-Papier, Port 9100. Sind Handy und Drucker eingestellt, geht der Bon an beide.</p>
 <div class="act"><button class="b" data-a="test">Speichern und Testbon senden</button></div></section>
+<section class="card"><h2>Kontrolle in der Küche</h2><label class="row"><input type="checkbox" id="check" ${c.check ? "checked" : ""}><span class="g">Küche hakt ab, was mit dem Lift gekommen ist</span></label>
+<p class="mut">Ausgeschaltet ist eine Bestellung erledigt, sobald der Bon gesendet ist. Fehlgeschlagene Bons werden trotzdem angezeigt.</p></section>
 <section class="card"><h2>Zutaten</h2><p class="mut">Eine Zutat pro Zeile. Eine Zeile mit # beginnt eine neue Kategorie. Die Reihenfolge gilt auch für den Bon.</p>
 <textarea id="cat" spellcheck="false" aria-label="Zutaten">${esc(toText(c.catalog))}</textarea></section>
 <div class="act"><button class="b p" data-a="save">Speichern</button></div></div>`;
   }
   async save() {
     try {
-      const config = { rev: this.config.rev, catalog: fromText(this.$("#cat").value), notify: this.$("#notify").value, host: this.$("#host").value.trim(), port: Number(this.$("#port").value) || 9100 };
+      const config = { rev: this.config.rev, catalog: fromText(this.$("#cat").value), notify: this.$("#notify").value, host: this.$("#host").value.trim(), port: Number(this.$("#port").value) || 9100, check: this.$("#check").checked };
       await this.ws("config", { config });
       return true;
     } catch (e) { this.toast(e.message || "Nicht gespeichert"); return false; }

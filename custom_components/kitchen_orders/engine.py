@@ -42,6 +42,7 @@ CONFIG = vol.Schema({
     vol.Required("notify", default=""): vol.Match(r"^([a-z0-9_]+)?$"),
     vol.Required("host", default=""): vol.Match(r"^[A-Za-z0-9.:-]{0,253}$"),
     vol.Required("port", default=9100): vol.All(int, vol.Range(min=1, max=65535)),
+    vol.Required("check", default=True): bool,  # the kitchen ticks off what came up
 })
 
 DEFAULT_CATALOG = {

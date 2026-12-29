@@ -5,7 +5,7 @@ from unittest.mock import patch
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service
 
-from custom_components.kitchen_orders import ticket
+from custom_components.kitchen_orders import engine, ticket
 from custom_components.kitchen_orders.const import DOMAIN
 from homeassistant import config_entries
 from homeassistant.setup import async_setup_component
@@ -155,6 +155,36 @@ async def test_config(hass, ws, manager):
     assert manager.config["catalog"] == [{"name": "A", "items": ["x"]}]
     assert (await ws("config", config=cfg))["error"]["code"] == "outdated"
     assert (await ws("config", config={**cfg, "rev": 1, "host": "a b"}))["error"]["code"] == "invalid"
+
+
+async def test_without_check(hass, ws, manager, phone):
+    await ws("order", order_id="order-0001", lines=LINES)
+    await hass.async_block_till_done()
+    assert manager.orders["order-0001"]["closed"] is None
+    assert (await ws("config", config={**manager.config, "check": False}))["success"]
+    assert manager.orders["order-0001"]["closed"]  # nobody could close it any more
+    await ws("order", order_id="order-0002", lines=LINES)
+    await hass.async_block_till_done()
+    order = manager.orders["order-0002"]
+    assert order["closed"] and order["checked"] is False
+    # a failed ticket stays until it is out or dismissed
+    manager.config["notify"] = "mobile_app_weg"
+    for oid in ("order-0003", "order-0004"):
+        await ws("order", order_id=oid, lines=LINES)
+    await hass.async_block_till_done()
+    assert manager.orders["order-0003"]["closed"] is None
+    manager.config["notify"] = "mobile_app_test"
+    assert (await ws("reprint", order_id="order-0003"))["success"]
+    await hass.async_block_till_done()
+    assert manager.orders["order-0003"]["closed"]
+    assert (await ws("close", order_id="order-0004"))["success"]
+    assert manager.orders["order-0004"]["checked"] is False
+
+
+def test_config_of_first_version():
+    old = engine.default_config()
+    del old["check"]
+    assert engine.CONFIG(old)["check"] is True
 
 
 async def test_staff(ws, phone, hass_admin_user):

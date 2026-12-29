@@ -121,7 +121,18 @@ class KitchenOrders:
                 raise OrdersError("invalid", "Es fehlt nichts")
             self.order(reorder, rest, ref=order["no"])
         order["closed"] = dt_util.now().isoformat()
+        order["checked"] = self.config["check"]
         self._save("orders")
+
+    @callback
+    def _finish_unchecked(self) -> None:
+        """Without the check an order is done as soon as the ticket is out; failed ones stay open."""
+        if self.config["check"]:
+            return
+        for order in self.orders.values():
+            if not order["closed"] and order["out"]["state"] == "ok":
+                order["closed"] = dt_util.now().isoformat()
+                order["checked"] = False
 
     @callback
     def reopen(self, oid: str) -> None:
@@ -161,6 +172,7 @@ class KitchenOrders:
         finally:
             # whatever happens: the kitchen must see that the cellar knows nothing
             order["out"] = {"state": "error" if error else "ok", "error": error}
+            self._finish_unchecked()
             self._save("orders")
 
     async def async_output(self, order: dict[str, Any], copy: bool = False) -> None:
@@ -208,7 +220,9 @@ class KitchenOrders:
             raise OrdersError("invalid", f"Ungültige Einstellungen: {err}") from err
         cfg["rev"] += 1
         self.config = cfg
+        self._finish_unchecked()
         self._save("config")
+        self._save("orders")
 
 
 def get_manager(hass: HomeAssistant) -> KitchenOrders:

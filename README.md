@@ -9,6 +9,7 @@ Die Küche bestellt am Tablet Zutaten aus dem Keller, unten kommt ein Bon heraus
 - **Bestellen:** Zutaten nach Kategorien antippen, mehrfach für größere Mengen. Was schon bestellt ist, wird mit „unterwegs“ markiert. Anderes lässt sich eintippen.
 - **Bon:** auf einem Epson TM-T88V (ESC/POS, 80 mm, Netzwerk), als Nachricht aufs Handy oder beides. Kommt der Bon nicht heraus (kein Papier, Deckel offen, Drucker aus), sieht das die Küche sofort und kann nochmal drucken.
 - **Kontrolle:** Positionen abhaken, auch Teilmengen. Fehlendes wird mit einem Tippen nachbestellt und kommt als neuer Bon.
+  Wer das nicht braucht, schaltet die Kontrolle in den Einstellungen aus.
 - **Erledigt:** abgeschlossene Bestellungen der letzten 7 Tage mit dem, was gefehlt hat.
 
 ## Installation
